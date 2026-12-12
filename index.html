@@ -152,6 +152,7 @@ form input,form select{min-height:48px;background:var(--bg);padding:0 12px;width
 <h2>Import from Gmail</h2>
 <div id="mSetup">
 <p class="note" style="margin:0">Paste the web app URL and secret key from your Google Apps Script (see the setup guide in the repo, gmail-sync/README.md). Nothing is saved until you tap Import.</p>
+<button type="button" id="mCopy" style="margin-top:12px;width:100%">Copy script code (secret included)</button>
 <label style="margin-top:12px">Apps Script web app URL<input id="mUrl" type="url" inputmode="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off"></label>
 <label style="margin-top:12px">Secret key<input id="mKey" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
 </div>
@@ -347,6 +348,16 @@ function openGmail(){
   $('#mUrl').value=G.url;$('#mKey').value=G.key;$('#mSetup').hidden=!!(G.url&&G.key);$('#mErr').textContent='';drawPending();$('#mDlg').showModal();
 }
 $('#gmailBtn').addEventListener('click',openGmail);
+$('#mCopy').addEventListener('click',async()=>{
+  let key=$('#mKey').value.trim();
+  if(!key){const a=new Uint8Array(12);crypto.getRandomValues(a);key='sv-'+[...a].map(b=>b.toString(36).padStart(2,'0')).join('');$('#mKey').value=key;G={url:$('#mUrl').value.trim(),key};saveG()}
+  try{
+    const code=(await (await fetch('gmail-sync/Code.gs',{cache:'no-store'})).text()).replace("const SECRET = 'CHANGE-ME';",`const SECRET = '${key}';`);
+    if(!code.includes(key))throw new Error('script not found');
+    await navigator.clipboard.writeText(code);
+    $('#mErr').textContent='Script copied with your secret key. Paste it into script.google.com.';
+  }catch(e){$('#mErr').textContent='Could not copy automatically. Open gmail-sync/Code.gs in the repo and copy it; your secret key is in the box below.'}
+});
 $('#mEdit').addEventListener('click',()=>{$('#mSetup').hidden=!$('#mSetup').hidden});
 for(const id of ['#mUrl','#mKey'])$(id).addEventListener('change',()=>{G={url:$('#mUrl').value.trim(),key:$('#mKey').value.trim()};saveG()});
 $('#mFetch').addEventListener('click',()=>{G={url:$('#mUrl').value.trim(),key:$('#mKey').value.trim()};saveG();fetchGmail(false)});
