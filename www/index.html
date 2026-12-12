@@ -290,7 +290,14 @@ $('#cur').addEventListener('change',e=>{S.cur=e.target.value;save();render()});
 for(const id of ['#q','#fType','#fCat'])$(id).addEventListener(id==='#q'?'input':'change',render);
 addEventListener('resize',()=>{clearTimeout(window._rz);window._rz=setTimeout(render,150)});
 render();
-try{if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
+// Android app: hardware back button closes an open dialog first, then exits.
+const Cap=window.Capacitor;
+if(Cap&&Cap.isNativePlatform&&Cap.isNativePlatform()){
+  const P=Cap.Plugins||{};
+  try{P.StatusBar&&P.StatusBar.setBackgroundColor({color:'#e3120b'})}catch(e){}
+  try{P.App&&P.App.addListener('backButton',()=>{const d=document.querySelector('dialog[open]');if(d)d.close();else P.App.exitApp()})}catch(e){}
+}
+else try{if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
 }
 </script>
 </body>

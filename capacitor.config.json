@@ -1,0 +1,9 @@
+{
+  "appId": "com.piqz17.savings",
+  "appName": "Savings",
+  "webDir": "www",
+  "android": { "backgroundColor": "#e3120b" },
+  "plugins": {
+    "StatusBar": { "backgroundColor": "#e3120b", "style": "DARK", "overlaysWebView": false }
+  }
+}
