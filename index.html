@@ -94,6 +94,12 @@ form input,form select{min-height:48px;background:var(--bg);padding:0 12px;width
 .newcat select{width:auto;min-height:44px;padding:0 6px}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(88px + env(safe-area-inset-bottom));background:var(--ink);color:var(--bg);border-radius:12px;padding:6px 6px 6px 16px;display:flex;gap:8px;align-items:center;z-index:10;width:max-content;max-width:calc(100% - 32px)}
 .toast button{background:transparent;border:0;color:var(--bg);font-weight:600;text-decoration:underline}
+.gi{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--rule)}
+.gi input[type=checkbox]{width:22px;height:22px;min-height:0;margin:0;accent-color:var(--red)}
+.gi small{display:block;color:var(--mute);font-size:13px}
+.gi select{grid-column:2/-1;min-height:44px;width:100%}
+.gall{display:flex;align-items:center;gap:10px;font-size:14px;font-weight:500;padding:8px 0}
+.gall input{width:22px;height:22px;min-height:0;accent-color:var(--red)}
 [hidden]{display:none!important}
 @media(max-width:820px){.hero .wrap,.cols{grid-template-columns:minmax(0,1fr)}.cols{gap:24px}}
 @media(max-width:420px){header h1,.tab{display:none}.month b{overflow:hidden;text-overflow:ellipsis}.month b{min-width:0;flex:1}.month{flex:1}}
@@ -119,7 +125,7 @@ form input,form select{min-height:48px;background:var(--bg);padding:0 12px;width
 <ul class="cats" id="cats"></ul>
 </section>
 <section aria-labelledby="listH">
-<div style="display:flex;align-items:center;gap:8px;margin-bottom:12px"><h2 id="listH" style="flex:1;margin:0">Entries</h2><button class="ghost" id="delAll" style="color:var(--red)">Delete all</button></div>
+<div style="display:flex;align-items:center;gap:8px;margin-bottom:12px"><h2 id="listH" style="flex:1;margin:0">Entries</h2><button id="gmailBtn">Gmail</button><button class="ghost" id="delAll" style="color:var(--red)">Delete all</button></div>
 <div class="tools"><input id="q" type="search" placeholder="Search notes or categories" aria-label="Search entries">
 <select id="fType" aria-label="Filter by type"><option value="">All types</option><option value="income">Income</option><option value="expense">Expenses</option></select>
 <select id="fCat" aria-label="Filter by category"></select></div>
@@ -140,6 +146,20 @@ form input,form select{min-height:48px;background:var(--bg);padding:0 12px;width
 <label>Note (optional)<input id="note" maxlength="60" autocomplete="off" placeholder="e.g. Weekly groceries"></label>
 <p class="err" id="err"></p>
 <div class="btns"><button type="button" class="ghost" id="del" style="margin-right:auto;color:var(--red)">Delete</button><button type="button" class="ghost" data-close>Cancel</button><button class="pri">Save</button></div>
+</form></dialog>
+
+<dialog id="mDlg"><form id="mForm" novalidate>
+<h2>Import from Gmail</h2>
+<div id="mSetup">
+<p class="note" style="margin:0">Paste the web app URL and secret key from your Google Apps Script (see the setup guide in the repo, gmail-sync/README.md). Nothing is saved until you tap Import.</p>
+<label style="margin-top:12px">Apps Script web app URL<input id="mUrl" type="url" inputmode="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off"></label>
+<label style="margin-top:12px">Secret key<input id="mKey" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+</div>
+<div class="row"><label>Look back<select id="mDays"><option value="7">7 days</option><option value="30" selected>30 days</option><option value="90">90 days</option><option value="365">1 year</option></select></label>
+<div style="display:flex;align-items:end"><button type="button" id="mFetch" class="pri" style="width:100%">Check Gmail</button></div></div>
+<p class="err" id="mErr" role="status"></p>
+<div id="mList"></div>
+<div class="btns"><button type="button" class="ghost" id="mEdit" style="margin-right:auto">Connection</button><button type="button" class="ghost" data-close>Close</button><button type="button" class="pri" id="mImport" hidden>Import</button></div>
 </form></dialog>
 
 <dialog id="cDlg"><form id="cForm" novalidate>
@@ -228,7 +248,7 @@ function render(){
 
 // toast + undo
 let undoFn=null,toastT;
-function toast(msg,undo){$('#toastMsg').textContent=msg;undoFn=undo||null;$('#undo').hidden=!undo;$('#toast').hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>{$('#toast').hidden=true;undoFn=null},5000)}
+function toast(msg,undo,label){$('#toastMsg').textContent=msg;undoFn=undo||null;$('#undo').hidden=!undo;$('#undo').textContent=label||'Undo';$('#toast').hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>{$('#toast').hidden=true;undoFn=null},5000)}
 $('#undo').addEventListener('click',()=>{if(undoFn){undoFn();save();render()}undoFn=null;$('#toast').hidden=true});
 const snap=()=>{const s=JSON.stringify(S);return()=>{S=JSON.parse(s)}};
 
@@ -281,6 +301,74 @@ $('#form').addEventListener('submit',e=>{
   toast(editing?'Entry updated':`${fType==='income'?'Income':'Expense'} of ${fmt(amt)} added`,undo);
 });
 $('#del').addEventListener('click',()=>{if(!editing)return;const undo=snap();S.tx=S.tx.filter(t=>t!==editing);save();render();$('#dlg').close();toast('Entry deleted',undo)});
+// Gmail import (BPI / BDO alerts via the user's own Apps Script)
+let G={url:'',key:''},pending=[];
+try{G=JSON.parse(localStorage.getItem('savings-gmail'))||G}catch(e){}
+const saveG=()=>{try{localStorage.setItem('savings-gmail',JSON.stringify(G))}catch(e){}};
+const RULES=[['groceries',/supermarket|puregold|savemore|robinsons? (super|easy)|landers|s ?& ?r |walter ?mart|alfamart|7-?eleven|ministop|grocery|market/i],
+ ['dining',/jollibee|mcdo|mcdonald|starbucks|kfc|chowking|mang inasal|greenwich|foodpanda|grab ?food|restaurant|cafe|coffee|pizza|bakery/i],
+ ['transport',/grab|angkas|joyride|move ?it|petron|shell|caltex|seaoil|cleanfuel|phoenix|beep|autosweep|easytrip|lrt|mrt|parking|toll/i],
+ ['bills',/meralco|maynilad|manila water|pldt|globe|smart|converge|sky ?cable|dito|bayad|insurance|loan|sss|philhealth|pag-?ibig/i],
+ ['shopping',/lazada|shopee|zalora|tiktok|sm store|uniqlo|h ?& ?m|ace hardware|mall|department/i],
+ ['fun',/netflix|spotify|youtube|disney|steam|cinema|playstation|apple\.com|google play/i],
+ ['health',/mercury|watsons|southstar|rose pharmacy|generika|hospital|clinic|medical|dental|pharma/i]];
+const catFor=t=>{
+  const has=id=>S.cats.some(c=>c.id===id&&c.type===t.type);
+  if(t.type==='income'){if(/salary|payroll/i.test(t.desc)&&has('salary'))return'salary';return has('other-in')?'other-in':(S.cats.find(c=>c.type==='income')||{}).id}
+  for(const[c,r]of RULES)if(r.test(t.desc)&&has(c))return c;
+  return has('other-out')?'other-out':(S.cats.find(c=>c.type==='expense')||{}).id};
+const catOpts=sel=>['expense','income'].map(ty=>`<optgroup label="${ty==='income'?'Income':'Expense'}">${S.cats.filter(c=>c.type===ty).map(c=>`<option value="${esc(c.id)}"${c.id===sel?' selected':''}>${esc(c.icon+' '+c.name)}</option>`).join('')}</optgroup>`).join('');
+function drawPending(){
+  $('#mImport').hidden=!pending.length;
+  $('#mImport').textContent=`Import ${pending.length}`;
+  $('#mList').innerHTML=pending.length?`<label class="gall"><input type="checkbox" id="mAll" checked>Select all · untick ones you don't want (they won't be shown again)</label>`+pending.map((t,i)=>`<div class="gi"><input type="checkbox" data-i="${i}" checked aria-label="Import ${esc(t.desc)}"><div>${esc(t.desc)}<small>${esc(t.bank)} · ${esc(parseDay(t.date).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'}))}</small></div><span class="amt ${t.type==='income'?'inc':'exp'}">${t.type==='income'?'+':'−'}${fmt(t.amt)}</span><select data-c="${i}" aria-label="Category for ${esc(t.desc)}">${catOpts(t.cat)}</select></div>`).join(''):'';
+  const n=()=>[...document.querySelectorAll('#mList [data-i]')].filter(x=>x.checked).length;
+  $('#mImport').textContent=`Import ${n()}`;
+}
+async function fetchGmail(silent){
+  if(!G.url||!G.key){if(!silent){$('#mSetup').hidden=false;$('#mErr').textContent='Add your Apps Script URL and secret key first.'}return 0}
+  if(!/^https:\/\/script\.google(usercontent)?\.com\//.test(G.url)){if(!silent)$('#mErr').textContent='The URL should start with https://script.google.com/';return 0}
+  if(!silent){$('#mErr').textContent='Checking Gmail…';$('#mFetch').disabled=true}
+  try{
+    const u=new URL(G.url);u.searchParams.set('key',G.key);u.searchParams.set('days',silent?'30':$('#mDays').value);
+    const r=await fetch(u,{redirect:'follow'});const d=await r.json();
+    if(d.error)throw new Error(d.error);
+    const seen=new Set(S.tx.map(t=>t.gid).filter(Boolean).concat(S.gSkip||[]));
+    pending=(d.tx||[]).filter(t=>t&&t.id&&!seen.has(t.id)&&+t.amt>0&&/^\d{4}-\d{2}-\d{2}$/.test(t.date)&&(t.type==='income'||t.type==='expense'))
+      .map(t=>({id:String(t.id),bank:String(t.bank||'Bank'),date:t.date,amt:r2(+t.amt),type:t.type,desc:String(t.desc||'Bank transaction').slice(0,60)}))
+      .sort((a,b)=>b.date.localeCompare(a.date));
+    for(const t of pending)t.cat=catFor(t);
+    if(!silent){$('#mErr').textContent=pending.length?`Found ${pending.length} new transaction${pending.length===1?'':'s'}. Check the categories, then tap Import.`:'No new BPI or BDO transactions found.';drawPending()}
+    return pending.length;
+  }catch(e){if(!silent)$('#mErr').textContent='Could not reach your Apps Script: '+(e.message||'network error').replace(/\.$/,'')+'. Check the URL, key and that it is deployed with access "Anyone".';return 0}
+  finally{$('#mFetch').disabled=false}
+}
+function openGmail(){
+  $('#mUrl').value=G.url;$('#mKey').value=G.key;$('#mSetup').hidden=!!(G.url&&G.key);$('#mErr').textContent='';drawPending();$('#mDlg').showModal();
+}
+$('#gmailBtn').addEventListener('click',openGmail);
+$('#mEdit').addEventListener('click',()=>{$('#mSetup').hidden=!$('#mSetup').hidden});
+for(const id of ['#mUrl','#mKey'])$(id).addEventListener('change',()=>{G={url:$('#mUrl').value.trim(),key:$('#mKey').value.trim()};saveG()});
+$('#mFetch').addEventListener('click',()=>{G={url:$('#mUrl').value.trim(),key:$('#mKey').value.trim()};saveG();fetchGmail(false)});
+$('#mList').addEventListener('change',e=>{
+  if(e.target.id==='mAll')for(const c of document.querySelectorAll('#mList [data-i]'))c.checked=e.target.checked;
+  if(e.target.dataset.c!=null)pending[+e.target.dataset.c].cat=e.target.value;
+  $('#mImport').textContent=`Import ${[...document.querySelectorAll('#mList [data-i]')].filter(x=>x.checked).length}`;
+});
+$('#mImport').addEventListener('click',()=>{
+  const undo=snap();let n=0;S.gSkip=S.gSkip||[];
+  pending.forEach((t,i)=>{
+    const on=document.querySelector(`#mList [data-i="${i}"]`).checked,c=S.cats.find(x=>x.id===t.cat);
+    if(on&&c){S.tx.push({id:uid(),type:c.type,cat:c.id,amt:t.amt,date:t.date,note:t.desc,gid:t.id,t:Date.now()});n++}
+    else S.gSkip.push(t.id);
+  });
+  if(n&&S.cur==='USD')S.cur='PHP';
+  pending=[];save();render();$('#mDlg').close();
+  toast(`Imported ${n} transaction${n===1?'':'s'} from Gmail`,undo);
+});
+// Check quietly when the app opens; offer a review if there is something new.
+if(G.url&&G.key)setTimeout(()=>fetchGmail(true).then(n=>{if(n)toast(`${n} new bank transaction${n===1?'':'s'} in Gmail`,()=>setTimeout(openGmail),'Review')}),800);
+
 $('#delAll').addEventListener('click',()=>{
   if(!S.tx.length)return toast('There are no entries to delete');
   $('#cMsg').textContent=`This removes all ${S.tx.length} entr${S.tx.length===1?'y':'ies'} from every month. Your categories and currency stay. You can undo right after.`;

@@ -10,6 +10,8 @@ A mobile-friendly web app for tracking **income** and **expenses** by category a
 - Works from 320px phones to desktop, dark mode, and offline once opened.
 - Installable: on Android Chrome or Samsung Internet use **Add to Home screen** / **Install app**.
 
+- **Import from Gmail:** pulls BPI and BDO transaction alerts from your Gmail for review. See [gmail-sync/README.md](gmail-sync/README.md).
+
 Data is saved in the phone's browser (localStorage). It is not synced between devices.
 
 ## Run it
