@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="Savings">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="icon.svg">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,600&display=swap" rel="stylesheet">
@@ -290,14 +290,7 @@ $('#cur').addEventListener('change',e=>{S.cur=e.target.value;save();render()});
 for(const id of ['#q','#fType','#fCat'])$(id).addEventListener(id==='#q'?'input':'change',render);
 addEventListener('resize',()=>{clearTimeout(window._rz);window._rz=setTimeout(render,150)});
 render();
-// Android app: hardware back button closes an open dialog first, then exits.
-const Cap=window.Capacitor;
-if(Cap&&Cap.isNativePlatform&&Cap.isNativePlatform()){
-  const P=Cap.Plugins||{};
-  try{P.StatusBar&&P.StatusBar.setBackgroundColor({color:'#e3120b'})}catch(e){}
-  try{P.App&&P.App.addListener('backButton',()=>{const d=document.querySelector('dialog[open]');if(d)d.close();else P.App.exitApp()})}catch(e){}
-}
-else try{if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
+try{if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
 }
 </script>
 </body>
