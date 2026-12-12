@@ -119,7 +119,7 @@ form input,form select{min-height:48px;background:var(--bg);padding:0 12px;width
 <ul class="cats" id="cats"></ul>
 </section>
 <section aria-labelledby="listH">
-<h2 id="listH">Entries</h2>
+<div style="display:flex;align-items:center;gap:8px;margin-bottom:12px"><h2 id="listH" style="flex:1;margin:0">Entries</h2><button class="ghost" id="delAll" style="color:var(--red)">Delete all</button></div>
 <div class="tools"><input id="q" type="search" placeholder="Search notes or categories" aria-label="Search entries">
 <select id="fType" aria-label="Filter by type"><option value="">All types</option><option value="income">Income</option><option value="expense">Expenses</option></select>
 <select id="fCat" aria-label="Filter by category"></select></div>
@@ -140,6 +140,12 @@ form input,form select{min-height:48px;background:var(--bg);padding:0 12px;width
 <label>Note (optional)<input id="note" maxlength="60" autocomplete="off" placeholder="e.g. Weekly groceries"></label>
 <p class="err" id="err"></p>
 <div class="btns"><button type="button" class="ghost" id="del" style="margin-right:auto;color:var(--red)">Delete</button><button type="button" class="ghost" data-close>Cancel</button><button class="pri">Save</button></div>
+</form></dialog>
+
+<dialog id="cDlg"><form id="cForm" novalidate>
+<h2>Delete all entries?</h2>
+<p style="margin:0" id="cMsg"></p>
+<div class="btns"><button type="button" class="ghost" data-close>Cancel</button><button class="pri">Delete all</button></div>
 </form></dialog>
 
 <div class="toast" id="toast" role="status" hidden><span id="toastMsg"></span><button id="undo">Undo</button></div>
@@ -275,6 +281,13 @@ $('#form').addEventListener('submit',e=>{
   toast(editing?'Entry updated':`${fType==='income'?'Income':'Expense'} of ${fmt(amt)} added`,undo);
 });
 $('#del').addEventListener('click',()=>{if(!editing)return;const undo=snap();S.tx=S.tx.filter(t=>t!==editing);save();render();$('#dlg').close();toast('Entry deleted',undo)});
+$('#delAll').addEventListener('click',()=>{
+  if(!S.tx.length)return toast('There are no entries to delete');
+  $('#cMsg').textContent=`This removes all ${S.tx.length} entr${S.tx.length===1?'y':'ies'} from every month. Your categories and currency stay. You can undo right after.`;
+  $('#cDlg').showModal();
+});
+$('#cForm').addEventListener('submit',e=>{e.preventDefault();const undo=snap(),n=S.tx.length;S.tx=[];S.sample=false;save();render();$('#cDlg').close();toast(`Deleted ${n} entr${n===1?'y':'ies'}`,undo)});
+$('#cDlg').addEventListener('click',e=>{if(e.target===$('#cDlg'))$('#cDlg').close()});
 $('#clearSample').addEventListener('click',()=>{const undo=snap();S.tx=S.tx.filter(t=>!t.sample);save();render();toast('Sample entries cleared',undo)});
 
 document.addEventListener('click',e=>{
